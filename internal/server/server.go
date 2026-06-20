@@ -22,19 +22,37 @@ func Start(port int) {
 }
 
 func handleAPI(w http.ResponseWriter, r *http.Request) {
-	q := r.URL.Query().Get("q")
-	if q == "" {
+	var entries []string
+	for _, q := range r.URL.Query()["q"] {
+		if q != "" {
+			entries = append(entries, q)
+		}
+	}
+	if len(entries) == 0 {
 		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "missing q param"})
 		return
 	}
 
-	result, err := defang.Defang(q)
-	if err != nil {
-		writeJSON(w, http.StatusInternalServerError, map[string]string{"error": err.Error()})
+	if len(entries) == 1 {
+		result, err := defang.Defang(entries[0])
+		if err != nil {
+			writeJSON(w, http.StatusBadRequest, map[string]string{"error": err.Error()})
+			return
+		}
+		writeJSON(w, http.StatusOK, result)
 		return
 	}
 
-	writeJSON(w, http.StatusOK, result)
+	results := make([]defang.Result, 0, len(entries))
+	for _, q := range entries {
+		result, err := defang.Defang(q)
+		if err != nil {
+			writeJSON(w, http.StatusBadRequest, map[string]string{"error": err.Error()})
+			return
+		}
+		results = append(results, result)
+	}
+	writeJSON(w, http.StatusOK, results)
 }
 
 func handleUI(w http.ResponseWriter, r *http.Request) {

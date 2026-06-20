@@ -17,17 +17,17 @@ Positional args and `--file` can be combined. Args are processed first, then fil
 
 ## Flags
 
-| Flag | Default | Description |
-|---|---|---|
-| `--file <path>` | _(none)_ | Input file — one entry per line; blank lines and `#` comments skipped |
-| `--out <path>` | stdout | Write output to file instead of stdout |
-| `--format <fmt>` | `plain` | Output format: `plain` or `json` |
-| `--server` | false | Start HTTP server with web UI and API |
-| `--port <n>` | `8080` | Port for server mode |
+| Flag | Shorthand | Default | Description |
+|---|---|---|---|
+| `--file <path>` | `-f` | _(none)_ | Input file — one entry per line; blank lines and `#` comments skipped; use `-` for stdin |
+| `--out <path>` | `-o` | stdout | Write output to file instead of stdout |
+| `--format <fmt>` | | `plain` | Output format: `plain` or `json` |
+| `--server` | `-S` | false | Start HTTP server with web UI and API |
+| `--port <n>` | `-p` | `8080` | Port for server mode |
 
 ## Input
 
-Input can come from positional args, `--file`, or both. At least one is required (unless `--server`).
+Input can come from positional args, `--file`, stdin, or any combination. At least one is required (unless `--server`). Positional args are processed first, then file entries, then stdin.
 
 **Positional args:**
 ```bash
@@ -42,12 +42,24 @@ https://evil.example.com/payload
 example.com
 ```
 ```bash
-defanger --file targets.txt
+defanger -f targets.txt
 ```
 
-**Combined** (args processed first):
+**Stdin (piped automatically):**
 ```bash
-defanger 10.10.10.10 --file targets.txt
+echo "10.10.10.10" | defanger
+cat targets.txt | defanger
+cat targets.txt | defanger --format json
+```
+
+**Stdin via explicit flag** (useful in scripts where `-` is conventional):
+```bash
+defanger -f -
+```
+
+**Combined** (args processed first, then file, then stdin):
+```bash
+defanger 10.10.10.10 -f targets.txt
 ```
 
 ## Output formats
@@ -89,7 +101,7 @@ defanger --format json 10.10.10.10 https://evil.example.com
 ### Writing to a file
 
 ```bash
-defanger --file targets.txt --format json --out results.json
+defanger -f targets.txt --format json -o results.json
 ```
 
 `--format` applies regardless of whether output goes to stdout or `--out`.
@@ -141,6 +153,12 @@ defanger ftp://files.example.com/pub
 
 # JSON output to stdout
 defanger --format json 10.10.10.10 evil.example.com
+
+# Stdin pipe
+cat targets.txt | defanger
+
+# Stdin to JSON file
+cat targets.txt | defanger --format json -o results.json
 ```
 
 ## Related

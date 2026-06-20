@@ -17,15 +17,15 @@ defanger --server --port 8080
 
 ### GET /api
 
-Defang a single IP or URL.
+Defang one or more IPs or URLs.
 
 **Query parameter:**
 
 | Param | Required | Description |
 |---|---|---|
-| `q` | Yes | IP address or URL to defang |
+| `q` | Yes (repeat for batch) | IP address or URL to defang; repeat the param for multiple entries |
 
-**Success — 200 OK:**
+**Single input — 200 OK** (returns object):
 
 ```
 GET /api?q=10.10.10.10
@@ -38,16 +38,32 @@ GET /api?q=10.10.10.10
 }
 ```
 
+**Batch input — 200 OK** (returns array):
+
 ```
-GET /api?q=https%3A%2F%2Fevil.example.com%2Fpath
+GET /api?q=10.10.10.10&q=https%3A%2F%2Fevil.example.com%2Fpath&q=example.com
 ```
 ```json
-{
-  "input": "https://evil.example.com/path",
-  "defanged": "hxxps://evil[.]example[.]com/path",
-  "type": "url"
-}
+[
+  {
+    "input": "10.10.10.10",
+    "defanged": "10[.]10[.]10[.]10",
+    "type": "ip"
+  },
+  {
+    "input": "https://evil.example.com/path",
+    "defanged": "hxxps://evil[.]example[.]com/path",
+    "type": "url"
+  },
+  {
+    "input": "example.com",
+    "defanged": "example[.]com",
+    "type": "url"
+  }
+]
 ```
+
+Empty `q` values are silently ignored. On batch error, the first failing entry aborts with 400 and returns a single error object (no partial results).
 
 **`type` values:**
 
@@ -56,7 +72,7 @@ GET /api?q=https%3A%2F%2Fevil.example.com%2Fpath
 | `ip` | Matched IPv4 pattern `^\d{1,3}\.\d{1,3}\.\d{1,3}\.\d{1,3}$` |
 | `url` | Everything else (URLs with scheme, bare domains, edge cases) |
 
-**Error — 400 Bad Request** (missing `q`):
+**Error — 400 Bad Request** (missing `q` or invalid input):
 
 ```
 GET /api
@@ -64,14 +80,6 @@ GET /api
 ```json
 {
   "error": "missing q param"
-}
-```
-
-**Error — 500 Internal Server Error** (malformed input that fails URL parse):
-
-```json
-{
-  "error": "defang \"...\": ..."
 }
 ```
 
@@ -92,14 +100,17 @@ Returns `text/html; charset=utf-8`. The UI fetches `/api` via JavaScript — no 
 ## curl examples
 
 ```bash
-# Defang an IP
+# Single IP
 curl "http://localhost:8080/api?q=10.10.10.10"
 
-# Defang a URL (URL-encode the value)
-curl "http://localhost:8080/api?q=$(python3 -c 'import urllib.parse; print(urllib.parse.quote("https://evil.example.com/path"))')"
-
-# Or with curl's --data-urlencode workaround
+# Single URL (URL-encode the value)
 curl -G "http://localhost:8080/api" --data-urlencode "q=https://evil.example.com/path"
+
+# Batch — repeat q
+curl -G "http://localhost:8080/api" \
+  --data-urlencode "q=10.10.10.10" \
+  --data-urlencode "q=https://evil.example.com/path" \
+  --data-urlencode "q=example.com"
 
 # Missing q → 400
 curl -i "http://localhost:8080/api"

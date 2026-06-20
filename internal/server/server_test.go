@@ -84,6 +84,46 @@ func TestAPI_ResponseShape(t *testing.T) {
 	}
 }
 
+func TestAPI_MultipleQ(t *testing.T) {
+	h := testMux()
+	w := request(t, h, "GET", "/api?q=1.1.1.1&q=https://evil.example.com")
+
+	if w.Code != http.StatusOK {
+		t.Fatalf("status = %d, want 200; body: %s", w.Code, w.Body)
+	}
+
+	var got []map[string]string
+	if err := json.Unmarshal(w.Body.Bytes(), &got); err != nil {
+		t.Fatalf("invalid JSON: %v\nbody: %s", err, w.Body)
+	}
+	if len(got) != 2 {
+		t.Fatalf("len = %d, want 2", len(got))
+	}
+	if got[0]["defanged"] != "1[.]1[.]1[.]1" {
+		t.Errorf("[0].defanged = %q, want %q", got[0]["defanged"], "1[.]1[.]1[.]1")
+	}
+	if got[1]["defanged"] != "hxxps://evil[.]example[.]com" {
+		t.Errorf("[1].defanged = %q, want %q", got[1]["defanged"], "hxxps://evil[.]example[.]com")
+	}
+}
+
+func TestAPI_MultipleQ_EmptyFiltered(t *testing.T) {
+	h := testMux()
+	// middle empty q is filtered; still two valid entries → array
+	w := request(t, h, "GET", "/api?q=1.1.1.1&q=&q=example.com")
+
+	if w.Code != http.StatusOK {
+		t.Fatalf("status = %d, want 200; body: %s", w.Code, w.Body)
+	}
+	var got []map[string]string
+	if err := json.Unmarshal(w.Body.Bytes(), &got); err != nil {
+		t.Fatalf("invalid JSON: %v", err)
+	}
+	if len(got) != 2 {
+		t.Fatalf("len = %d, want 2", len(got))
+	}
+}
+
 // ── /api unhappy paths ────────────────────────────────────────────────────────
 
 func TestAPI_MissingQ(t *testing.T) {
@@ -154,8 +194,8 @@ func TestUI_ContainsInput(t *testing.T) {
 	w := request(t, h, "GET", "/")
 	body := w.Body.String()
 
-	if !strings.Contains(body, "<input") {
-		t.Error("UI HTML missing <input element")
+	if !strings.Contains(body, "<textarea") {
+		t.Error("UI HTML missing <textarea element")
 	}
 	if !strings.Contains(body, "/api") {
 		t.Error("UI HTML missing reference to /api")

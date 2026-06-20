@@ -91,7 +91,7 @@ label {
   color: var(--n3);
 }
 
-input[type="text"] {
+textarea {
   width: 100%;
   background: var(--n1);
   border: 1px solid var(--n2);
@@ -103,14 +103,17 @@ input[type="text"] {
   outline: none;
   transition: border-color 0.12s, box-shadow 0.12s;
   caret-color: var(--f1);
+  resize: vertical;
+  min-height: 5.5rem;
+  line-height: 1.55;
 }
 
-input[type="text"]:focus {
+textarea:focus {
   border-color: var(--f1);
   box-shadow: 0 0 0 3px rgba(136,192,208,.12);
 }
 
-input[type="text"]::placeholder { color: var(--n3); }
+textarea::placeholder { color: var(--n3); }
 
 button.defang {
   width: 100%;
@@ -190,24 +193,37 @@ button.copy:hover {
   color: var(--f1);
 }
 
-.result-value {
+.result-body {
   background: var(--n1);
   border: 1px solid var(--n2);
   border-left: 3px solid var(--f1);
   border-radius: 3px;
+  padding: 0.3rem 1rem;
+  max-height: 24rem;
+  overflow-y: auto;
+}
+
+.result-row {
+  display: flex;
+  align-items: baseline;
+  gap: 0.6rem;
+  padding: 0.45rem 0;
+  border-bottom: 1px solid var(--n2);
+}
+
+.result-row:last-child { border-bottom: none; }
+
+.result-row button.copy { margin-left: auto; flex-shrink: 0; }
+
+.result-row .val {
   color: var(--f1);
-  font-family: var(--mono);
   font-size: 0.95rem;
   line-height: 1.5;
-  padding: 0.9rem 1rem;
   word-break: break-all;
   user-select: all;
 }
 
-.result-value.error {
-  border-left-color: var(--red);
-  color: var(--red);
-}
+.result-row .val.error { color: var(--red); }
 
 /* ── footer ──────────────────────────────────── */
 footer {
@@ -230,9 +246,9 @@ footer a:hover { color: var(--f1); }
   </header>
 
   <div class="field">
-    <label for="q">IP Address or URL</label>
-    <input id="q" type="text" placeholder="10.10.10.10 or https://example.com"
-           autocomplete="off" autocorrect="off" spellcheck="false">
+    <label for="q">IP Addresses or URLs &mdash; one per line</label>
+    <textarea id="q" rows="4" placeholder="10.10.10.10&#10;https://example.com&#10;evil.example.com"
+              autocomplete="off" autocorrect="off" spellcheck="false"></textarea>
   </div>
 
   <button class="defang" onclick="runDefang()">Defang</button>
@@ -240,9 +256,9 @@ footer a:hover { color: var(--f1); }
   <div class="result" id="result">
     <div class="result-meta">
       <span class="badge" id="badge"></span>
-      <button class="copy" onclick="copyResult()">Copy</button>
+      <button class="copy" onclick="copyAll()">Copy All</button>
     </div>
-    <div class="result-value" id="value"></div>
+    <div class="result-body" id="rows"></div>
   </div>
 
   <footer><a href="/api?q=10.10.10.10">API</a> &middot; <a href="https://gitlab.com/endekasoft/defanger">Repo</a> &middot; <a href="https://endekasoft.gitlab.io/defanger">Docs</a></footer>
@@ -252,45 +268,80 @@ footer a:hover { color: var(--f1); }
 const input  = document.getElementById('q');
 const result = document.getElementById('result');
 const badge  = document.getElementById('badge');
-const value  = document.getElementById('value');
+const rows   = document.getElementById('rows');
 
-input.addEventListener('keydown', e => { if (e.key === 'Enter') runDefang(); });
+input.addEventListener('keydown', e => {
+  if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) runDefang();
+});
 
 async function runDefang() {
-  const q = input.value.trim();
-  if (!q) return;
+  const entries = input.value.split('\n')
+    .map(s => s.trim())
+    .filter(s => s && !s.startsWith('#'));
+  if (!entries.length) return;
 
   result.classList.remove('show');
   await new Promise(r => requestAnimationFrame(r));
 
-  try {
-    const res  = await fetch('/api?q=' + encodeURIComponent(q));
-    const data = await res.json();
-
-    if (data.error) {
-      badge.textContent = 'error';
-      badge.className   = 'badge error-badge';
-      value.textContent = data.error;
-      value.className   = 'result-value error';
-    } else {
-      badge.textContent = data.type;
-      badge.className   = 'badge';
-      value.textContent = data.defanged;
-      value.className   = 'result-value';
+  const responses = await Promise.all(entries.map(async q => {
+    try {
+      const res = await fetch('/api?q=' + encodeURIComponent(q));
+      return await res.json();
+    } catch (_) {
+      return { error: 'request failed' };
     }
-  } catch (_) {
-    badge.textContent = 'error';
+  }));
+
+  rows.innerHTML = '';
+  let errCount = 0;
+  for (const data of responses) {
+    const row  = document.createElement('div');
+    row.className = 'result-row';
+    const b    = document.createElement('span');
+    const v    = document.createElement('span');
+    if (data.error) {
+      errCount++;
+      b.className   = 'badge error-badge';
+      b.textContent = 'error';
+      v.className   = 'val error';
+      v.textContent = data.error;
+    } else {
+      b.className   = 'badge';
+      b.textContent = data.type;
+      v.className   = 'val';
+      v.textContent = data.defanged;
+    }
+    row.appendChild(b);
+    row.appendChild(v);
+    if (!data.error) {
+      const cp = document.createElement('button');
+      cp.className = 'copy';
+      cp.textContent = 'Copy';
+      cp.addEventListener('click', () => navigator.clipboard.writeText(v.textContent));
+      row.appendChild(cp);
+    }
+    rows.appendChild(row);
+  }
+
+  const n = responses.length;
+  if (n === 1 && !errCount) {
+    badge.textContent = responses[0].type;
+    badge.className   = 'badge';
+  } else if (errCount === n) {
+    badge.textContent = n === 1 ? 'error' : n + ' errors';
     badge.className   = 'badge error-badge';
-    value.textContent = 'request failed';
-    value.className   = 'result-value error';
+  } else {
+    badge.textContent = n + ' result' + (n > 1 ? 's' : '') + (errCount ? ' (' + errCount + ' error' + (errCount > 1 ? 's' : '') + ')' : '');
+    badge.className   = 'badge';
   }
 
   result.classList.add('show');
 }
 
-function copyResult() {
-  const text = value.textContent;
-  if (text) navigator.clipboard.writeText(text);
+function copyAll() {
+  const vals = [...rows.querySelectorAll('.val:not(.error)')]
+    .map(el => el.textContent).join('\n');
+  if (vals) navigator.clipboard.writeText(vals);
 }
 </script>
 </body>

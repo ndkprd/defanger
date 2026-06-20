@@ -43,13 +43,20 @@ defanger 10.10.10.10
 defanger 10.10.10.10 https://evil.example.com/path
 
 # From file (blank lines and # comments skipped)
-defanger --file targets.txt
+defanger -f targets.txt
+
+# From stdin (piped)
+echo "10.10.10.10" | defanger
+cat targets.txt | defanger
+
+# stdin via explicit flag
+defanger -f -
 
 # JSON output
 defanger --format json 10.10.10.10 https://evil.example.com
 
 # Write to file
-defanger --file targets.txt --format json --out results.json
+defanger -f targets.txt --format json -o results.json
 ```
 
 ### Server mode
@@ -63,11 +70,18 @@ Opens a web UI at `http://localhost:8080` and a JSON API at `/api`.
 > **No authentication is implemented.** If you expose the server publicly, add auth at the reverse proxy layer — nginx basic auth or an OIDC proxy (e.g. [oauth2-proxy](https://github.com/oauth2-proxy/oauth2-proxy)) are straightforward options.
 
 ```bash
+# Single → returns object
 curl "http://localhost:8080/api?q=10.10.10.10"
 # {"input":"10.10.10.10","defanged":"10[.]10[.]10[.]10","type":"ip"}
 
 curl -G "http://localhost:8080/api" --data-urlencode "q=https://evil.example.com/path"
 # {"input":"https://evil.example.com/path","defanged":"hxxps://evil[.]example[.]com/path","type":"url"}
+
+# Batch (repeat q) → returns array
+curl -G "http://localhost:8080/api" \
+  --data-urlencode "q=10.10.10.10" \
+  --data-urlencode "q=https://evil.example.com/path"
+# [{"input":"10.10.10.10",...},{"input":"https://evil.example.com/path",...}]
 ```
 
 ### Docker
@@ -85,13 +99,13 @@ docker run --rm -v "$(pwd)/targets.txt:/targets.txt" defanger --file /targets.tx
 
 ## Flags
 
-| Flag | Default | Description |
-|---|---|---|
-| `--file <path>` | | Input file, one entry per line |
-| `--out <path>` | stdout | Output file |
-| `--format <fmt>` | `plain` | `plain` or `json` |
-| `--server` | | Start HTTP server |
-| `--port <n>` | `8080` | Server port |
+| Flag | Shorthand | Default | Description |
+|---|---|---|---|
+| `--file <path>` | `-f` | | Input file, one entry per line; `-f -` reads stdin |
+| `--out <path>` | `-o` | stdout | Output file |
+| `--format <fmt>` | | `plain` | `plain` or `json` |
+| `--server` | `-S` | | Start HTTP server |
+| `--port <n>` | `-p` | `8080` | Server port |
 
 ## Defanging rules
 

@@ -10,6 +10,35 @@ import (
 	"gitlab.com/endekasoft/defanger/internal/defang"
 )
 
+// ── readFrom ──────────────────────────────────────────────────────────────────
+
+func TestReadFrom_Happy(t *testing.T) {
+	input := "1.1.1.1\n# comment\n\nhttps://example.com\n"
+	got, err := readFrom(strings.NewReader(input))
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	want := []string{"1.1.1.1", "https://example.com"}
+	if len(got) != len(want) {
+		t.Fatalf("len = %d, want %d; got %v", len(got), len(want), got)
+	}
+	for i, w := range want {
+		if got[i] != w {
+			t.Errorf("[%d] = %q, want %q", i, got[i], w)
+		}
+	}
+}
+
+func TestReadFrom_Empty(t *testing.T) {
+	got, err := readFrom(strings.NewReader(""))
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	if len(got) != 0 {
+		t.Errorf("got %v, want empty", got)
+	}
+}
+
 // ── readLines happy paths ─────────────────────────────────────────────────────
 
 func TestReadLines_Happy(t *testing.T) {

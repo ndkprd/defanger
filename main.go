@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"flag"
 	"fmt"
+	"io"
 	"os"
 	"strings"
 
@@ -14,27 +15,69 @@ import (
 
 func main() {
 	var (
-		filePath   = flag.String("file", "", "input file with one entry per line (# comments and blank lines skipped)")
-		outPath    = flag.String("out", "", "output file path (default: stdout)")
-		format     = flag.String("format", "plain", "output format: plain or json")
-		serverMode = flag.Bool("server", false, "start HTTP server with web UI and JSON API")
-		port       = flag.Int("port", 8080, "server port")
+		filePath   string
+		outPath    string
+		format     string
+		serverMode bool
+		port       int
 	)
+
+	flag.StringVar(&filePath, "file", "", "")
+	flag.StringVar(&filePath, "f", "", "")
+	flag.StringVar(&outPath, "out", "", "")
+	flag.StringVar(&outPath, "o", "", "")
+	flag.StringVar(&format, "format", "plain", "")
+	flag.BoolVar(&serverMode, "server", false, "")
+	flag.BoolVar(&serverMode, "S", false, "")
+	flag.IntVar(&port, "port", 8080, "")
+	flag.IntVar(&port, "p", 8080, "")
+
+	flag.Usage = func() {
+		fmt.Fprintf(os.Stderr, "usage: defanger [flags] [input...]\n\nflags:\n")
+		fmt.Fprintf(os.Stderr, "  -f, --file <path>   input file, one entry per line (use - for stdin)\n")
+		fmt.Fprintf(os.Stderr, "  -o, --out <path>    output file path (default: stdout)\n")
+		fmt.Fprintf(os.Stderr, "      --format <fmt>  output format: plain or json (default: plain)\n")
+		fmt.Fprintf(os.Stderr, "  -S, --server        start HTTP server with web UI and JSON API\n")
+		fmt.Fprintf(os.Stderr, "  -p, --port <n>      server port (default: 8080)\n")
+	}
+
 	flag.Parse()
 
-	if *serverMode {
-		server.Start(*port)
+	if serverMode {
+		server.Start(port)
 		return
 	}
 
 	inputs := flag.Args()
+	var stdinConsumed bool
 
-	if *filePath != "" {
-		fileInputs, err := readLines(*filePath)
+	if filePath == "-" {
+		stdinInputs, err := readFrom(os.Stdin)
+		if err != nil {
+			fatalf("read stdin: %v", err)
+		}
+		if len(stdinInputs) == 0 {
+			fatalf("no entries found in stdin")
+		}
+		inputs = append(inputs, stdinInputs...)
+		stdinConsumed = true
+	} else if filePath != "" {
+		fileInputs, err := readLines(filePath)
 		if err != nil {
 			fatalf("read file: %v", err)
 		}
+		if len(fileInputs) == 0 {
+			fatalf("no entries found in %q (file empty or all lines are blank/comments)", filePath)
+		}
 		inputs = append(inputs, fileInputs...)
+	}
+
+	if !stdinConsumed && stdinIsPiped() {
+		stdinInputs, err := readFrom(os.Stdin)
+		if err != nil {
+			fatalf("read stdin: %v", err)
+		}
+		inputs = append(inputs, stdinInputs...)
 	}
 
 	if len(inputs) == 0 {
@@ -51,7 +94,7 @@ func main() {
 		results = append(results, r)
 	}
 
-	if err := writeOutput(results, *format, *outPath); err != nil {
+	if err := writeOutput(results, format, outPath); err != nil {
 		fatalf("write output: %v", err)
 	}
 }
@@ -62,9 +105,12 @@ func readLines(path string) ([]string, error) {
 		return nil, err
 	}
 	defer f.Close()
+	return readFrom(f)
+}
 
+func readFrom(r io.Reader) ([]string, error) {
 	var lines []string
-	sc := bufio.NewScanner(f)
+	sc := bufio.NewScanner(r)
 	for sc.Scan() {
 		line := strings.TrimSpace(sc.Text())
 		if line == "" || strings.HasPrefix(line, "#") {
@@ -73,6 +119,14 @@ func readLines(path string) ([]string, error) {
 		lines = append(lines, line)
 	}
 	return lines, sc.Err()
+}
+
+func stdinIsPiped() bool {
+	fi, err := os.Stdin.Stat()
+	if err != nil {
+		return false
+	}
+	return fi.Mode()&os.ModeCharDevice == 0
 }
 
 func writeOutput(results []defang.Result, format, outPath string) error {
