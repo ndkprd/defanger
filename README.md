@@ -60,6 +60,8 @@ defanger --server --port 8080
 
 Opens a web UI at `http://localhost:8080` and a JSON API at `/api`.
 
+> **No authentication is implemented.** If you expose the server publicly, add auth at the reverse proxy layer — nginx basic auth or an OIDC proxy (e.g. [oauth2-proxy](https://github.com/oauth2-proxy/oauth2-proxy)) are straightforward options.
+
 ```bash
 curl "http://localhost:8080/api?q=10.10.10.10"
 # {"input":"10.10.10.10","defanged":"10[.]10[.]10[.]10","type":"ip"}

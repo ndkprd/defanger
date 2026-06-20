@@ -66,6 +66,37 @@ ENTRYPOINT ["/defanger"]
 
 `EXPOSE 8080` is informational — always pass `-p` when mapping the port.
 
+## Security
+
+The server has **no built-in authentication**. The web UI (`/`) and API (`/api`) are open to anyone who can reach the port. If you expose the server beyond localhost, add auth at the reverse proxy layer:
+
+**nginx basic auth:**
+
+```nginx
+location / {
+    auth_basic "defanger";
+    auth_basic_user_file /etc/nginx/.htpasswd;
+    proxy_pass http://defanger:8080;
+}
+```
+
+**OIDC proxy** (e.g. [oauth2-proxy](https://github.com/oauth2-proxy/oauth2-proxy)):
+
+```yaml
+# docker-compose excerpt
+services:
+  oauth2-proxy:
+    image: quay.io/oauth2-proxy/oauth2-proxy
+    command:
+      - --upstream=http://defanger:8080
+      - --provider=oidc
+      - --oidc-issuer-url=https://your-idp/.well-known/openid-configuration
+      # ... other flags
+  defanger:
+    image: defanger
+    command: ["--server"]
+```
+
 ## Resource profile
 
 - Binary: ~5 MB (stripped, no debug info)

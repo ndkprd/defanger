@@ -245,7 +245,7 @@ footer a:hover { color: var(--f1); }
     <div class="result-value" id="value"></div>
   </div>
 
-  <footer><a href="/api?q=10.10.10.10">API</a> &middot; defanger</footer>
+  <footer><a href="/api?q=10.10.10.10">API</a> &middot; <a href="https://gitlab.com/endekasoft/defanger">Repo</a> &middot; <a href="https://endekasoft.gitlab.io/defanger">Docs</a></footer>
 </div>
 
 <script>
