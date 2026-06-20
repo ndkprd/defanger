@@ -8,8 +8,8 @@ import (
 	"os"
 	"strings"
 
-	"github.com/ndkprd/defanger/internal/defang"
-	"github.com/ndkprd/defanger/internal/server"
+	"gitlab.com/endekasoft/defanger/internal/defang"
+	"gitlab.com/endekasoft/defanger/internal/server"
 )
 
 func main() {

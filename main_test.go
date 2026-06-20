@@ -7,7 +7,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/ndkprd/defanger/internal/defang"
+	"gitlab.com/endekasoft/defanger/internal/defang"
 )
 
 // ── readLines happy paths ─────────────────────────────────────────────────────

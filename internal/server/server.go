@@ -6,7 +6,7 @@ import (
 	"log"
 	"net/http"
 
-	"github.com/ndkprd/defanger/internal/defang"
+	"gitlab.com/endekasoft/defanger/internal/defang"
 )
 
 func Start(port int) {
