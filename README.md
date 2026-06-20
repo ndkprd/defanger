@@ -13,13 +13,13 @@ example.com                      →  example[.]com
 **From source** (requires Go 1.26+):
 
 ```bash
-go install github.com/ndkprd/defanger@latest
+go install gitlab.com/endekasoft/defanger@latest
 ```
 
 **Build locally:**
 
 ```bash
-git clone https://github.com/ndkprd/defanger
+git clone https://gitlab.com/endekasoft/defanger
 cd defanger
 go build -o defanger .
 ```
