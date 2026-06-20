@@ -1,0 +1,12 @@
+---
+
+include:
+  - project: endekasoft/ci
+    file: /gitlab-ci/go-docker.gitlab-ci.yml
+    ref: main
+
+Unit Tests:
+  stage: .pre
+  image: golang:1.26-alpine
+  script:
+    - go test ./...

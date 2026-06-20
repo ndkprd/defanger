@@ -1,0 +1,27 @@
+# binary
+defanger
+defanger.exe
+
+# go build/test artifacts
+*.test
+*.out
+/vendor/
+
+# coverage
+coverage.html
+coverage.txt
+
+# output files from --out flag
+*.json
+!package*.json
+
+# OS
+.DS_Store
+Thumbs.db
+
+# editors
+.claude/
+.idea/
+.vscode/
+*.swp
+*.swo
